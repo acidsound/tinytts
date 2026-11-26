@@ -240,7 +240,7 @@
     <div class="actions">
       <button id="play" class="primary" type="button">음성 듣기</button>
       <button id="stop" type="button" disabled>정지</button>
-      <label class="filebtn">WASM 파일 직접 선택<input id="wasmFile" type="file" accept=".wasm,application/wasm"></label>
+      <label class="filebtn">WASM 파일 직접 선택<input id="wasmFile" type="file" accept=".wasm,.br,application/wasm,application/octet-stream"></label>
     </div>
 
     <div class="statusrow">
@@ -255,10 +255,10 @@
     <details>
       <summary>엔진 정보 및 문제 해결</summary>
       <div id="engineInfo">
-        모델: <code>tinytts.wasm</code> · 약 6.3 MB · WebGPU 사용 가능 시 GPU, 아니면 CPU로 합성합니다.<br>
-        외부 서버 요청 없이 같은 폴더의 WASM 파일만 사용합니다. 파일을 직접 열어 실행할 때(<code>file://</code>)는
+        모델: <code>tinytts.wasm.br</code> · 약 4.7 MB (Brotli-11) · WebGPU 사용 가능 시 GPU, 아니면 CPU로 합성합니다.<br>
+        외부 서버 요청 없이 같은 폴더의 압축 WASM 파일만 사용합니다. 파일을 직접 열어 실행할 때(<code>file://</code>)는
         브라우저 보안상 로컬 파일을 자동으로 읽을 수 없으므로, <strong>WASM 파일 직접 선택</strong> 버튼으로
-        <code>tinytts.wasm</code>을 지정하세요.
+        <code>tinytts.wasm.br</code> 또는 <code>tinytts.wasm</code>을 지정하세요.
       </div>
     </details>
   </section>
@@ -282,12 +282,13 @@
   </section>
 </main>
 
+<script src="./brotli-dec.min.js"></script>
 <script>
 (function () {
   'use strict';
 
   // ── 설정 ────────────────────────────────────────────────────────────────
-  var LOCAL_WASM = './tinytts.wasm';
+  var LOCAL_WASM = './tinytts.wasm.br';
   var REQUIRED_SECTIONS = ['runtime', 'weights', 'english-rules', 'english-phones', 'english-words'];
   var INIT_TIMEOUT_MS = 90000;
 
@@ -377,13 +378,13 @@
     function known(message) { lastErrorClassified = true; return message; }
     if (err && err.name === 'AbortError') return known('모델 다운로드가 취소되었습니다.');
     if (/magic word|invalid wasm|unexpected token/i.test(raw)) {
-      return known('선택한 파일이 올바른 WASM 파일이 아닙니다. tinytts.wasm을 선택하세요.');
+      return known('선택한 파일이 올바른 WASM 파일이 아닙니다. tinytts.wasm.br을 선택하세요.');
     }
-    if (/HTTP\s+\d+/i.test(raw)) return known('tinytts.wasm을 읽을 수 없습니다. ' + raw);
+    if (/HTTP\s+\d+/i.test(raw)) return known('tinytts.wasm.br을 읽을 수 없습니다. ' + raw);
     if (/failed to fetch|networkerror|load failed| cors/i.test(raw)) {
       return known(location.protocol === 'file:'
-        ? 'file://에서는 로컬 WASM을 자동으로 읽을 수 없습니다. WASM 파일 직접 선택 버튼으로 tinytts.wasm을 지정하세요.'
-        : 'tinytts.wasm을 읽지 못했습니다. 페이지와 같은 폴더에 파일이 있는지 확인하세요.');
+        ? 'file://에서는 로컬 WASM을 자동으로 읽을 수 없습니다. WASM 파일 직접 선택 버튼으로 tinytts.wasm.br을 지정하세요.'
+        : 'tinytts.wasm.br을 읽지 못했습니다. 페이지와 같은 폴더에 파일이 있는지 확인하세요.');
     }
     if (/runtime|weights|english-/i.test(raw)) {
       return known('모델 파일이 Tiny TTS 엔진이 아닙니다. 올바른 WASM 파일을 선택하세요.');
@@ -432,18 +433,39 @@
     });
   }
 
+  function isWasmBinary(u8) {
+    return u8.length >= 4 && u8[0] === 0x00 && u8[1] === 0x61 && u8[2] === 0x73 && u8[3] === 0x6d;
+  }
+
+  function decodeWasmPayload(buffer) {
+    var u8 = new Uint8Array(buffer);
+    if (isWasmBinary(u8)) return buffer;
+    if (!window.BrotliDec || typeof window.BrotliDec.decompress !== 'function') {
+      throw new Error('Brotli 디코더를 불러오지 못했습니다 (brotli-dec.min.js)');
+    }
+    setStatus('모델 압축 해제 중…', 'busy', 74);
+    var out = window.BrotliDec.decompress(u8);
+    if (!isWasmBinary(out)) {
+      throw new Error('압축 해제된 파일이 올바른 WASM이 아닙니다 (magic word 오류)');
+    }
+    return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength);
+  }
+
   function loadWasmBytes(run) {
+    var promise;
     if (selectedFile) {
       setStatus('선택한 모델 읽는 중…', 'busy', 10);
-      return selectedFile.arrayBuffer();
+      promise = selectedFile.arrayBuffer();
+    } else {
+      promise = fetchWithProgress(LOCAL_WASM, run.controller.signal, function (pct, received) {
+        if (pct >= 0) {
+          setStatus('모델 읽는 중… ' + Math.round(pct) + '%', 'busy', pct * 0.7);
+        } else {
+          setStatus('모델 읽는 중… ' + Math.round(received / 1024) + ' KB', 'busy', 35);
+        }
+      });
     }
-    return fetchWithProgress(LOCAL_WASM, run.controller.signal, function (pct, received) {
-      if (pct >= 0) {
-        setStatus('모델 읽는 중… ' + Math.round(pct) + '%', 'busy', pct * 0.7);
-      } else {
-        setStatus('모델 읽는 중… ' + Math.round(received / 1024) + ' KB', 'busy', 35);
-      }
-    });
+    return promise.then(decodeWasmPayload);
   }
 
   function validateModule(module) {
