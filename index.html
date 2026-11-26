@@ -1,0 +1,1170 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TinyTTS · 브라우저에서 동작하는 초경량 음성 합성</title>
+<style>
+  :root {
+    --bg: #fff2f7;
+    --bg-dot: rgba(255, 77, 148, .13);
+    --card: #ffffff;
+    --ink: #2b1824;
+    --muted: #7c5268;
+    --line: #2b1824;
+    --line-soft: #f3c4d8;
+    --accent: #ff3d8b;
+    --accent-deep: #e02270;
+    --accent-soft: #ffe4f0;
+    --accent-mid: #ff9ec6;
+    --ok: #00b894;
+    --warn: #f59e0b;
+    --err: #e11d48;
+    --shadow-card: 5px 5px 0 #ff8fc0;
+    --shadow-btn: 3px 3px 0 #2b1824;
+    --shadow-soft: 2px 2px 0 #f7b2d0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(circle at 12% 10%, rgba(255, 166, 209, .38) 0%, transparent 42%),
+      radial-gradient(circle at 88% 85%, rgba(255, 133, 184, .28) 0%, transparent 45%),
+      radial-gradient(var(--bg-dot) 1.25px, transparent 1.25px);
+    background-size: 100% 100%, 100% 100%, 14px 14px;
+    color: var(--ink);
+    font: 15px/1.6 "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Hiragino Kaku Gothic ProN", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 780px; margin: 0 auto; padding: 42px 20px 64px; }
+  header {
+    margin-bottom: 22px;
+    padding: 18px 22px;
+    background: linear-gradient(135deg, #fff 0%, #ffeaf3 100%);
+    border: 2px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 4px 4px 0 #ff6ba9;
+  }
+  .eyebrow {
+    display: inline-block; padding: 3px 11px; border-radius: 6px;
+    background: var(--accent); color: #fff;
+    border: 1.5px solid var(--line);
+    box-shadow: 2px 2px 0 var(--line);
+    font-size: 11px; font-weight: 800; letter-spacing: .04em;
+    transform: skewX(-6deg);
+  }
+  h1 {
+    margin: 12px 0 6px; font-size: 28px; font-weight: 800;
+    line-height: 1.25; letter-spacing: -.03em; color: var(--ink);
+  }
+  header p { margin: 0; color: var(--muted); font-size: 14px; }
+  .card {
+    background: var(--card); border: 2px solid var(--line); border-radius: 14px;
+    padding: 24px; box-shadow: var(--shadow-card); margin-bottom: 18px;
+  }
+  label.field {
+    display: inline-block; font-weight: 800; font-size: 14px;
+    margin-bottom: 10px; padding-left: 8px;
+    border-left: 4px solid var(--accent);
+  }
+  textarea {
+    width: 100%; min-height: 128px; resize: vertical; padding: 14px 16px;
+    border: 2px solid var(--line-soft); border-radius: 10px; background: #fff9fc;
+    color: var(--ink); font: inherit; outline: none;
+    transition: border-color .15s, box-shadow .15s, background .15s;
+  }
+  textarea:focus {
+    background: #fff; border-color: var(--accent);
+    box-shadow: 3px 3px 0 #ffb3d3;
+  }
+  .meta {
+    display: flex; justify-content: space-between; gap: 12px;
+    margin-top: 8px; color: var(--muted); font-size: 12.5px; font-weight: 600;
+  }
+  #count { font-variant-numeric: tabular-nums; color: var(--accent-deep); }
+  .examples { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+  .examples-label {
+    font-size: 12px; font-weight: 800; color: var(--accent-deep);
+    background: var(--accent-soft); border: 1.5px solid #ffb8d6;
+    padding: 3px 9px; border-radius: 6px;
+  }
+  .example-btn {
+    padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    background: #fff; border: 1.5px solid var(--line-soft); color: var(--ink);
+    box-shadow: 2px 2px 0 #ffe0ee;
+    max-width: 100%; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .example-btn:hover:not(:disabled) {
+    background: var(--accent-soft); border-color: var(--accent); color: var(--accent-deep);
+    transform: translate(-1px, -1px); box-shadow: 3px 3px 0 #ff9ec6;
+  }
+  .example-btn.is-active {
+    background: var(--accent); border-color: var(--line); color: #fff; font-weight: 700;
+    box-shadow: 2px 2px 0 var(--line);
+  }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+  button, .filebtn {
+    appearance: none; border: 2px solid var(--line); border-radius: 10px;
+    background: #fff; color: var(--ink); padding: 10px 18px;
+    font: inherit; font-weight: 800; cursor: pointer;
+    box-shadow: var(--shadow-soft);
+    transition: transform .1s, background .15s, border-color .15s, box-shadow .1s, opacity .15s;
+  }
+  button:hover:not(:disabled), .filebtn:hover {
+    background: var(--accent-soft); border-color: var(--line);
+    transform: translate(-1px, -1px); box-shadow: 3px 3px 0 #ff85b8;
+  }
+  button:active:not(:disabled), .filebtn:active {
+    transform: translate(2px, 2px); box-shadow: 0 0 0 var(--line);
+  }
+  button:focus-visible, .filebtn:focus-within { outline: 3px solid rgba(255, 61, 139, .35); outline-offset: 2px; }
+  button.primary {
+    background: var(--accent); border-color: var(--line); color: #fff;
+    box-shadow: var(--shadow-btn);
+  }
+  button.primary:hover:not(:disabled) {
+    background: var(--accent-deep); border-color: var(--line);
+    box-shadow: 4px 4px 0 var(--line);
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; transform: none; }
+  .filebtn { display: inline-flex; align-items: center; position: relative; overflow: hidden; }
+  .filebtn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+  .statusrow { display: flex; align-items: center; gap: 9px; margin-top: 22px; min-height: 28px; }
+  .dot {
+    width: 10px; height: 10px; border-radius: 50%; background: #d8a7bd;
+    border: 1.5px solid var(--line); flex: none;
+  }
+  .dot.busy { background: var(--accent); animation: pulse .85s infinite; }
+  .dot.ok { background: var(--ok); }
+  .dot.warn { background: var(--warn); }
+  .dot.err { background: var(--err); }
+  @keyframes pulse { 50% { opacity: .3; transform: scale(.85); } }
+  #status { font-weight: 700; font-size: 14px; }
+  .pill {
+    margin-left: auto; padding: 2px 10px; border-radius: 6px;
+    background: var(--accent-soft); border: 1.5px solid var(--line);
+    color: var(--ink); font-size: 11.5px; font-weight: 800;
+    transform: skewX(-6deg);
+  }
+  .progress {
+    height: 9px; background: #ffeaf3; border: 1.5px solid var(--line);
+    border-radius: 999px; overflow: hidden; margin-top: 10px;
+  }
+  .progress > div {
+    height: 100%; width: 0; border-radius: inherit;
+    background: repeating-linear-gradient(
+      -45deg,
+      #ff3d8b,
+      #ff3d8b 8px,
+      #ff75ad 8px,
+      #ff75ad 16px
+    );
+    transition: width .25s ease;
+  }
+  .error {
+    margin-top: 14px; padding: 12px 14px; border-radius: 10px;
+    background: #fff0f4; border: 2px solid var(--err); color: #9f1239;
+    font-size: 14px; font-weight: 600;
+  }
+  .error[hidden], .pill[hidden], .result[hidden] { display: none; }
+  details { margin-top: 18px; border-top: 1.5px dashed var(--line-soft); padding-top: 12px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 700; }
+  #engineInfo { margin-top: 10px; color: var(--muted); font-size: 13px; word-break: break-word; }
+  #engineInfo code { background: var(--accent-soft); color: var(--accent-deep); padding: 1px 6px; border-radius: 4px; font-weight: 700; }
+  .result h2 {
+    margin: 0 0 12px; font-size: 15px; font-weight: 800;
+    padding-left: 8px; border-left: 4px solid var(--accent);
+  }
+  .player {
+    display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+    border: 2px solid var(--line); border-radius: 12px; background: #fff7fb;
+    box-shadow: 3px 3px 0 #ffb3d3;
+  }
+  .player-btn {
+    width: 42px; height: 42px; padding: 0; border-radius: 50%; flex: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--accent); border: 2px solid var(--line); color: #fff;
+    box-shadow: 2px 2px 0 var(--line);
+  }
+  .player-btn:hover:not(:disabled) {
+    background: var(--accent-deep); border-color: var(--line);
+    box-shadow: 3px 3px 0 var(--line);
+  }
+  .player-btn svg { width: 16px; height: 16px; fill: currentColor; display: block; }
+  .wave-wrap { position: relative; flex: 1; min-width: 0; height: 56px; display: flex; align-items: center; }
+  .waveform { width: 100%; height: 56px; display: block; cursor: pointer; touch-action: none; }
+  .player-time {
+    flex: none; font-size: 12px; font-weight: 800; color: var(--ink);
+    font-variant-numeric: tabular-nums; min-width: 78px; text-align: right;
+  }
+  audio { width: 100%; display: block; }
+  audio[hidden] { display: none; }
+  .resultfoot { display: flex; align-items: center; gap: 16px; margin-top: 12px; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .resultfoot a {
+    margin-left: auto; color: var(--accent-deep); font-weight: 800;
+    text-decoration: none; padding: 4px 10px; border-radius: 6px;
+    background: var(--accent-soft); border: 1.5px solid #ff9ec6;
+  }
+  .resultfoot a:hover { background: var(--accent); color: #fff; border-color: var(--line); }
+  footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 26px; }
+  footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <span class="eyebrow">WebAssembly · 브라우저 전용</span>
+    <h1>초경량 한국어 음성 합성</h1>
+    <p>모델을 브라우저에 내려받아 그 안에서 바로 음성을 만듭니다. 입력 텍스트는 서버로 전송되지 않습니다.</p>
+  </header>
+
+  <section class="card">
+    <label class="field" for="text">합성할 텍스트</label>
+    <textarea id="text" maxlength="500" spellcheck="false" placeholder="예: 안녕하세요. 브라우저에서 직접 만든 음성입니다.">안녕하세요. 브라우저에서 직접 만든 음성입니다.</textarea>
+    <div class="meta">
+      <span id="count">0 / 500</span>
+      <span>문장 단위로 나눠 자연스럽게 이어 재생합니다.</span>
+    </div>
+
+    <div class="examples" id="examples" aria-label="예문">
+      <span class="examples-label">예문</span>
+      <button class="example-btn" type="button" data-text="비가 그치면 창문을 열고 바람을 느껴 보세요.">비가 그치면 창문을 열고 바람을 느껴 보세요.</button>
+      <button class="example-btn" type="button" data-text="작은 별들이 조용한 호수 위에서 반짝입니다.">작은 별들이 조용한 호수 위에서 반짝입니다.</button>
+      <button class="example-btn" type="button" data-text="오오오, 저 언덕 너머로 붉은 노을이 정말 예쁘게 번지네!">오오오, 저 언덕 너머로 붉은 노을이 정말 예쁘게 번지네!</button>
+      <button class="example-btn" type="button" data-text="혹시 기억나니? 우리가 처음 걸었던 그 좁은 돌길 말이야.">혹시 기억나니? 우리가 처음 걸었던 그 좁은 돌길 말이야.</button>
+      <button class="example-btn" type="button" data-text="아무도 모르는 비밀 이야기가 있다면, 오늘 밤 나에게만 들려줄래?">아무도 모르는 비밀 이야기가 있다면, 오늘 밤 나에게만 들려줄래?</button>
+    </div>
+
+    <div class="actions">
+      <button id="play" class="primary" type="button">음성 듣기</button>
+      <button id="stop" type="button" disabled>정지</button>
+      <label class="filebtn">WASM 파일 직접 선택<input id="wasmFile" type="file" accept=".wasm,application/wasm"></label>
+    </div>
+
+    <div class="statusrow">
+      <span id="dot" class="dot" aria-hidden="true"></span>
+      <span id="status" role="status" aria-live="polite">준비됨 · 재생 버튼을 누르면 모델을 불러옵니다</span>
+      <span id="backend" class="pill" hidden></span>
+    </div>
+    <div class="progress" aria-hidden="true"><div id="bar"></div></div>
+
+    <div id="error" class="error" role="alert" hidden></div>
+
+    <details>
+      <summary>엔진 정보 및 문제 해결</summary>
+      <div id="engineInfo">
+        모델: <code>tinytts.wasm</code> · 약 6.3 MB · WebGPU 사용 가능 시 GPU, 아니면 CPU로 합성합니다.<br>
+        외부 서버 요청 없이 같은 폴더의 WASM 파일만 사용합니다. 파일을 직접 열어 실행할 때(<code>file://</code>)는
+        브라우저 보안상 로컬 파일을 자동으로 읽을 수 없으므로, <strong>WASM 파일 직접 선택</strong> 버튼으로
+        <code>tinytts.wasm</code>을 지정하세요.
+      </div>
+    </details>
+  </section>
+
+  <section class="card result" id="result" hidden>
+    <h2>마지막으로 만든 음성</h2>
+    <audio id="audio" preload="metadata" hidden></audio>
+    <div class="player">
+      <button id="resultPlay" class="player-btn" type="button" aria-label="재생" disabled>
+        <svg id="resultPlayIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+      <div class="wave-wrap">
+        <canvas id="waveform" class="waveform" height="56" aria-label="오디오 파형 미리보기"></canvas>
+      </div>
+      <span id="timeDisplay" class="player-time">0:00 / 0:00</span>
+    </div>
+    <div class="resultfoot">
+      <span id="resultInfo"></span>
+      <a id="download" href="#" download="tinytts.wav">WAV 다운로드</a>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  // ── 설정 ────────────────────────────────────────────────────────────────
+  var LOCAL_WASM = './tinytts.wasm';
+  var REQUIRED_SECTIONS = ['runtime', 'weights', 'english-rules', 'english-phones', 'english-words'];
+  var INIT_TIMEOUT_MS = 90000;
+
+  var el = {
+    text: document.getElementById('text'),
+    count: document.getElementById('count'),
+    examples: document.getElementById('examples'),
+    play: document.getElementById('play'),
+    stop: document.getElementById('stop'),
+    file: document.getElementById('wasmFile'),
+    status: document.getElementById('status'),
+    dot: document.getElementById('dot'),
+    bar: document.getElementById('bar'),
+    error: document.getElementById('error'),
+    backend: document.getElementById('backend'),
+    result: document.getElementById('result'),
+    audio: document.getElementById('audio'),
+    resultPlay: document.getElementById('resultPlay'),
+    resultPlayIcon: document.getElementById('resultPlayIcon'),
+    waveform: document.getElementById('waveform'),
+    timeDisplay: document.getElementById('timeDisplay'),
+    resultInfo: document.getElementById('resultInfo'),
+    download: document.getElementById('download'),
+    engineInfo: document.getElementById('engineInfo')
+  };
+
+  var enginePromise = null;   // 한 번 로드한 엔진 재사용
+  var current = null;         // 현재 실행 중인 합성 작업
+  var runSeq = 0;
+  var audioCtx = null;
+  var audioUrl = null;
+  var selectedFile = null;
+  var waveformPeaks = null;
+  var waveformDuration = 0;
+  var waveformRaf = 0;
+  var isDraggingWave = false;
+
+  // ── UI 유틸 ─────────────────────────────────────────────────────────────
+  function setStatus(message, kind, progress) {
+    el.status.textContent = message;
+    el.dot.className = 'dot' + (kind ? ' ' + kind : '');
+    if (typeof progress === 'number') {
+      el.bar.style.width = Math.max(0, Math.min(100, progress)) + '%';
+    }
+  }
+
+  function showError(message, detail) {
+    el.error.textContent = message + (detail ? ' (' + detail + ')' : '');
+    el.error.hidden = false;
+    setStatus('오류가 발생했습니다', 'err', 0);
+  }
+
+  function clearError() {
+    el.error.hidden = true;
+    el.error.textContent = '';
+  }
+
+  function updateButtons() {
+    var textReady = !!el.text.value.trim();
+    var busy = !!current;
+    el.play.disabled = !textReady || busy;
+    el.stop.disabled = !busy;
+  }
+
+  function syncExampleSelection() {
+    if (!el.examples) return;
+    var val = el.text.value;
+    var btns = el.examples.querySelectorAll('.example-btn');
+    for (var i = 0; i < btns.length; i++) {
+      var active = btns[i].getAttribute('data-text') === val;
+      btns[i].classList.toggle('is-active', active);
+      btns[i].setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+  }
+
+  function updateCount() {
+    el.count.textContent = el.text.value.length + ' / ' + el.text.maxLength;
+    syncExampleSelection();
+    updateButtons();
+  }
+
+  var lastErrorClassified = false;
+
+  function friendlyError(err) {
+    var raw = String((err && err.message) || err || '알 수 없는 오류');
+    lastErrorClassified = false;
+    function known(message) { lastErrorClassified = true; return message; }
+    if (err && err.name === 'AbortError') return known('모델 다운로드가 취소되었습니다.');
+    if (/magic word|invalid wasm|unexpected token/i.test(raw)) {
+      return known('선택한 파일이 올바른 WASM 파일이 아닙니다. tinytts.wasm을 선택하세요.');
+    }
+    if (/HTTP\s+\d+/i.test(raw)) return known('tinytts.wasm을 읽을 수 없습니다. ' + raw);
+    if (/failed to fetch|networkerror|load failed| cors/i.test(raw)) {
+      return known(location.protocol === 'file:'
+        ? 'file://에서는 로컬 WASM을 자동으로 읽을 수 없습니다. WASM 파일 직접 선택 버튼으로 tinytts.wasm을 지정하세요.'
+        : 'tinytts.wasm을 읽지 못했습니다. 페이지와 같은 폴더에 파일이 있는지 확인하세요.');
+    }
+    if (/runtime|weights|english-/i.test(raw)) {
+      return known('모델 파일이 Tiny TTS 엔진이 아닙니다. 올바른 WASM 파일을 선택하세요.');
+    }
+    if (/webassembly|compile|instantiate/i.test(raw)) {
+      return known('WASM 엔진을 준비하지 못했습니다. 최신 브라우저를 사용하고 있는지 확인하세요.');
+    }
+    if (/decodeaudio|encoding error|unsupported/i.test(raw)) {
+      return known('합성된 오디오를 재생할 수 없습니다. 브라우저의 오디오 지원을 확인하세요.');
+    }
+    if (/시간 초과|timeout/i.test(raw)) return known('엔진 응답이 너무 늦습니다. 다시 시도해 주세요.');
+    return raw;
+  }
+
+  function logEngine(message) {
+    el.engineInfo.textContent = message + ' · ' + el.engineInfo.textContent.split(' · ')[0];
+  }
+
+  // ── WASM 로딩 ───────────────────────────────────────────────────────────
+  function fetchWithProgress(url, signal, onProgress) {
+    return fetch(url, { signal: signal, mode: 'cors', credentials: 'omit' }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + (res.statusText || ''));
+      var total = Number(res.headers.get('content-length')) || 0;
+      if (!res.body || !res.body.getReader) return res.arrayBuffer();
+      var reader = res.body.getReader();
+      var parts = [];
+      var received = 0;
+      function pump() {
+        return reader.read().then(function (r) {
+          if (r.done) {
+            var out = new Uint8Array(received);
+            var offset = 0;
+            for (var i = 0; i < parts.length; i++) {
+              out.set(parts[i], offset);
+              offset += parts[i].length;
+            }
+            return out.buffer;
+          }
+          parts.push(r.value);
+          received += r.value.length;
+          onProgress(total ? received / total * 100 : -1, received);
+          return pump();
+        });
+      }
+      return pump();
+    });
+  }
+
+  function loadWasmBytes(run) {
+    if (selectedFile) {
+      setStatus('선택한 모델 읽는 중…', 'busy', 10);
+      return selectedFile.arrayBuffer();
+    }
+    return fetchWithProgress(LOCAL_WASM, run.controller.signal, function (pct, received) {
+      if (pct >= 0) {
+        setStatus('모델 읽는 중… ' + Math.round(pct) + '%', 'busy', pct * 0.7);
+      } else {
+        setStatus('모델 읽는 중… ' + Math.round(received / 1024) + ' KB', 'busy', 35);
+      }
+    });
+  }
+
+  function validateModule(module) {
+    for (var i = 0; i < REQUIRED_SECTIONS.length; i++) {
+      var name = REQUIRED_SECTIONS[i];
+      var sections = WebAssembly.Module.customSections(module, name);
+      if (!sections.length) throw new Error('WASM에 "' + name + '" 섹션이 없습니다');
+    }
+  }
+
+  function runtimeSource(module) {
+    var section = WebAssembly.Module.customSections(module, 'runtime')[0];
+    var source = new TextDecoder('utf-8').decode(section);
+    // 런타임은 ES 모듈용 코드이지만 import.meta.url은 경로 fallback에서만 쓰인다.
+    // 일반 Worker/메인 스크립트에서도 동작하도록 리터럴로 바꿔 준다.
+    return source.replace(/import\.meta\.url/g, JSON.stringify(location.href));
+  }
+
+  // ── 엔진(Worker) ────────────────────────────────────────────────────────
+  function startWorkerEngine(module, source, run) {
+    return new Promise(function (resolve, reject) {
+      var url = null;
+      var worker = null;
+      var timer = null;
+      var settled = false;
+
+      function finish(err, engine) {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        if (err) {
+          if (worker) worker.terminate();
+          if (url) URL.revokeObjectURL(url);
+          reject(err);
+        } else {
+          resolve(engine);
+        }
+      }
+
+      try {
+        url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+        worker = new Worker(url);
+      } catch (e) {
+        finish(e);
+        return;
+      }
+
+      worker.onerror = function (ev) {
+        if (ev && ev.preventDefault) ev.preventDefault();
+        finish(new Error('Worker 스크립트 오류: ' + ((ev && ev.message) || '알 수 없음')));
+      };
+
+      worker.onmessage = function (ev) {
+        var data = ev.data || {};
+        if (data.error && !settled) {
+          var e = new Error(data.error);
+          e.fromRuntime = true;
+          finish(e);
+          return;
+        }
+        if (data.ready && !settled) {
+          finish(null, {
+            type: 'worker',
+            postMessage: function (msg) { worker.postMessage(msg); },
+            terminate: function () { worker.terminate(); URL.revokeObjectURL(url); }
+          });
+          return;
+        }
+        if (!settled && run.controller.signal.aborted) return;
+        routeEngineMessage(data, current);
+      };
+
+      timer = setTimeout(function () {
+        finish(new Error('엔진 초기화 시간 초과'));
+      }, INIT_TIMEOUT_MS);
+
+      worker.postMessage({ module: module });
+    });
+  }
+
+  // Worker를 만들 수 없는 브라우저를 위한 메인 스크립트 대체 실행.
+  function startInlineEngine(module, source, run) {
+    return new Promise(function (resolve, reject) {
+      var handler = null;
+      var timer = setTimeout(function () {
+        reject(new Error('엔진 초기화 시간 초과'));
+      }, INIT_TIMEOUT_MS);
+      var readyResolve = resolve;
+      var readyReject = reject;
+      var fakeSelf = {
+        onmessage: null,
+        postMessage: function (data) {
+          if (data.error) {
+            clearTimeout(timer);
+            var e = new Error(data.error);
+            e.fromRuntime = true;
+            readyReject(e);
+            return;
+          }
+          if (data.ready) {
+            clearTimeout(timer);
+            readyResolve({
+              type: 'inline',
+              postMessage: function (msg) {
+                if (!handler) return;
+                Promise.resolve(handler({ data: msg })).catch(function (err) {
+                  if (current === run) failRun(run, err);
+                });
+              },
+              terminate: function () { handler = null; }
+            });
+            return;
+          }
+          routeEngineMessage(data, current);
+        }
+      };
+      try {
+        // 런타임이 self.onmessage에 핸들러를 할당한다.
+        handler = new Function('self', source + '\nreturn self.onmessage;')(fakeSelf);
+        fakeSelf.onmessage = handler;
+      } catch (e) {
+        clearTimeout(timer);
+        reject(e);
+        return;
+      }
+      handler({ data: { module: module } });
+    });
+  }
+
+  function ensureEngine(run) {
+    if (enginePromise) return enginePromise;
+    enginePromise = (function () {
+      setStatus('WebAssembly 지원 확인 중…', 'busy', 72);
+      if (typeof WebAssembly === 'undefined' || typeof WebAssembly.compile !== 'function') {
+        throw new Error('이 브라우저는 WebAssembly를 지원하지 않습니다');
+      }
+      return loadWasmBytes(run).then(function (bytes) {
+        if (run.controller.signal.aborted) throw new Error('취소되었습니다');
+        setStatus('모델 컴파일 중…', 'busy', 78);
+        return WebAssembly.compile(bytes);
+      }).then(function (module) {
+        validateModule(module);
+        var source = runtimeSource(module);
+        setStatus('합성 엔진 초기화 중…', 'busy', 88);
+        return startWorkerEngine(module, source, run).catch(function (err) {
+          if (run.controller.signal.aborted || err.fromRuntime) throw err;
+          logEngine('Worker 사용 불가 → 메인 스레드 모드');
+          return startInlineEngine(module, source, run);
+        });
+      });
+    })().catch(function (err) {
+      enginePromise = null;
+      throw err;
+    });
+    return enginePromise;
+  }
+
+  // ── 오디오 재생 & 파형 ──────────────────────────────────────────────────
+  function ensureAudio() {
+    if (!audioCtx) {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) throw new Error('이 브라우저는 Web Audio API를 지원하지 않습니다');
+      audioCtx = new Ctx();
+    }
+    return audioCtx;
+  }
+
+  function unlockAudio() {
+    var ctx = ensureAudio();
+    var resumePromise = (ctx.state === 'suspended' && ctx.resume)
+      ? ctx.resume().catch(function () { return null; })
+      : Promise.resolve();
+    // 최초 사용자 제스처 안에서 무음 버퍼를 1샘플 재생해 오디오 출력 잠금을 해제한다.
+    try {
+      var buf = ctx.createBuffer(1, 1, 22050);
+      var src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch (e) { /* 무음 버퍼 실패는 resume 결과로 처리 */ }
+    return resumePromise;
+  }
+
+  function formatTime(sec) {
+    if (!isFinite(sec) || sec < 0) sec = 0;
+    var whole = Math.floor(sec);
+    var m = Math.floor(whole / 60);
+    var s = whole % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function updateResultPlayButton() {
+    var playing = !el.audio.paused && !el.audio.ended;
+    el.resultPlay.setAttribute('aria-label', playing ? '일시정지' : '재생');
+    el.resultPlayIcon.innerHTML = playing
+      ? '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>'
+      : '<path d="M8 5v14l11-7z"/>';
+  }
+
+  function updateTimeDisplay() {
+    var dur = (isFinite(el.audio.duration) && el.audio.duration > 0)
+      ? el.audio.duration
+      : waveformDuration;
+    var cur = el.audio.currentTime || 0;
+    el.timeDisplay.textContent = formatTime(cur) + ' / ' + formatTime(dur);
+  }
+
+  function drawWaveform(progressRatio) {
+    var canvas = el.waveform;
+    if (!canvas) return;
+    var dpr = window.devicePixelRatio || 1;
+    var width = canvas.clientWidth || 320;
+    var height = canvas.clientHeight || 56;
+    var targetW = Math.round(width * dpr);
+    var targetH = Math.round(height * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+
+    var peaks = waveformPeaks;
+    if (!peaks || !peaks.length) return;
+
+    var ratio = Math.max(0, Math.min(1, progressRatio || 0));
+    var count = peaks.length;
+    var gap = 2;
+    var barW = Math.max(2, (width - gap * (count - 1)) / count);
+    var step = barW + gap;
+    var midY = height / 2;
+    var maxHalf = height * 0.44;
+    var playX = ratio * width;
+
+    for (var i = 0; i < count; i++) {
+      var x = i * step;
+      if (x > width) break;
+      var amp = Math.max(0.08, peaks[i]);
+      var barH = Math.max(4, amp * maxHalf * 2);
+      var y = midY - barH / 2;
+      var radius = Math.min(barW / 2, barH / 2, 3);
+      ctx.fillStyle = (x + barW * 0.5 <= playX) ? '#ff3d8b' : '#f3c4d8';
+      ctx.beginPath();
+      if (ctx.roundRect) {
+        ctx.roundRect(x, y, barW, barH, radius);
+      } else {
+        ctx.rect(x, y, barW, barH);
+      }
+      ctx.fill();
+    }
+
+    if (ratio > 0 && ratio < 1) {
+      ctx.fillStyle = '#2b1824';
+      ctx.fillRect(Math.max(0, Math.min(width - 2, playX - 1)), 4, 2, height - 8);
+    }
+  }
+
+  function currentWaveRatio() {
+    var dur = (isFinite(el.audio.duration) && el.audio.duration > 0)
+      ? el.audio.duration
+      : waveformDuration;
+    if (!dur) return 0;
+    return (el.audio.currentTime || 0) / dur;
+  }
+
+  function startWaveformLoop() {
+    if (waveformRaf) return;
+    function tick() {
+      waveformRaf = 0;
+      drawWaveform(currentWaveRatio());
+      updateTimeDisplay();
+      if (!el.audio.paused && !el.audio.ended) {
+        waveformRaf = requestAnimationFrame(tick);
+      }
+    }
+    waveformRaf = requestAnimationFrame(tick);
+  }
+
+  function stopWaveformLoop() {
+    if (waveformRaf) {
+      cancelAnimationFrame(waveformRaf);
+      waveformRaf = 0;
+    }
+  }
+
+  function extractWaveform(bytes, barCount) {
+    var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    var layout = wavLayout(bytes);
+    var sampleRate = 24000;
+    var channels = 1;
+    var bitsPerSample = 16;
+    var offset = 12;
+    while (offset + 8 <= bytes.length) {
+      var id = String.fromCharCode.apply(null, bytes.subarray(offset, offset + 4));
+      var size = read32(view, offset + 4);
+      if (id === 'fmt ' && size >= 16) {
+        channels = view.getUint16(offset + 10, true) || 1;
+        sampleRate = read32(view, offset + 12) || 24000;
+        bitsPerSample = view.getUint16(offset + 22, true) || 16;
+        break;
+      }
+      offset += 8 + size + (size % 2);
+    }
+
+    var bytesPerSample = Math.max(1, bitsPerSample >> 3);
+    var frameBytes = bytesPerSample * channels;
+    var totalFrames = Math.floor(layout.dataSize / frameBytes);
+    var duration = sampleRate > 0 ? totalFrames / sampleRate : 0;
+    var peaks = [];
+    if (!totalFrames || bitsPerSample !== 16) {
+      for (var k = 0; k < barCount; k++) peaks.push(0.25);
+      return { peaks: peaks, duration: duration };
+    }
+
+    var framesPerBar = Math.max(1, Math.floor(totalFrames / barCount));
+    var maxPeak = 0;
+    for (var b = 0; b < barCount; b++) {
+      var startFrame = Math.floor(b * totalFrames / barCount);
+      var endFrame = Math.min(totalFrames, Math.floor((b + 1) * totalFrames / barCount));
+      var stride = Math.max(1, Math.floor((endFrame - startFrame) / 64));
+      var peak = 0;
+      for (var f = startFrame; f < endFrame; f += stride) {
+        var samplePos = layout.dataOffset + f * frameBytes;
+        if (samplePos + 2 > bytes.length) break;
+        var val = Math.abs(view.getInt16(samplePos, true)) / 32768;
+        if (val > peak) peak = val;
+      }
+      peaks.push(peak);
+      if (peak > maxPeak) maxPeak = peak;
+    }
+
+    var norm = maxPeak > 0.01 ? maxPeak : 1;
+    for (var i = 0; i < peaks.length; i++) {
+      peaks[i] = Math.min(1, peaks[i] / norm);
+    }
+    return { peaks: peaks, duration: duration };
+  }
+
+  function seekWaveformAt(clientX) {
+    var rect = el.waveform.getBoundingClientRect();
+    if (!rect.width) return;
+    var ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    var dur = (isFinite(el.audio.duration) && el.audio.duration > 0)
+      ? el.audio.duration
+      : waveformDuration;
+    if (dur > 0 && el.audio.src) {
+      el.audio.currentTime = ratio * dur;
+    }
+    drawWaveform(ratio);
+    updateTimeDisplay();
+  }
+
+  function read32(view, offset) {
+    return view.getUint32(offset, true);
+  }
+
+  function write32(view, offset, value) {
+    view.setUint32(offset, value, true);
+  }
+
+  function wavLayout(bytes) {
+    var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (bytes.length < 44 || String.fromCharCode.apply(null, bytes.subarray(0, 4)) !== 'RIFF' ||
+        String.fromCharCode.apply(null, bytes.subarray(8, 12)) !== 'WAVE') {
+      throw new Error('WAV 헤더를 찾을 수 없습니다');
+    }
+    var offset = 12;
+    while (offset + 8 <= bytes.length) {
+      var id = String.fromCharCode.apply(null, bytes.subarray(offset, offset + 4));
+      var size = read32(view, offset + 4);
+      if (id === 'data') return { headerLength: offset + 8, dataOffset: offset + 8, dataSize: size };
+      offset += 8 + size + (size % 2);
+    }
+    throw new Error('WAV 데이터 청크를 찾을 수 없습니다');
+  }
+
+  function mergeWav(chunks) {
+    if (!chunks.length) return null;
+    var layout = wavLayout(chunks[0]);
+    var total = 0;
+    var i;
+    for (i = 0; i < chunks.length; i++) total += wavLayout(chunks[i]).dataSize;
+    var header = chunks[0].slice(0, layout.headerLength);
+    var headerView = new DataView(header.buffer);
+    write32(headerView, 4, header.length - 8 + total);
+    write32(headerView, layout.dataOffset - 4, total);
+    var out = new Uint8Array(header.length + total);
+    out.set(header, 0);
+    var pos = header.length;
+    for (i = 0; i < chunks.length; i++) {
+      var l = wavLayout(chunks[i]);
+      out.set(chunks[i].subarray(l.dataOffset, l.dataOffset + l.dataSize), pos);
+      pos += l.dataSize;
+    }
+    return out;
+  }
+
+  function playChunk(run, bytes) {
+    if (run !== current || run.aborted) return Promise.resolve();
+    var ctx = ensureAudio();
+    var copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    return Promise.resolve(run.audioReady)
+      .then(function () {
+        if (ctx.state === 'suspended' && ctx.resume) {
+          return ctx.resume().catch(function () { return null; });
+        }
+      })
+      .then(function () {
+        if (run !== current || run.aborted) return null;
+        return ctx.decodeAudioData(copy);
+      })
+      .then(function (buffer) {
+        if (!buffer || run !== current || run.aborted) return;
+        if (ctx.state !== 'running') {
+          run.audioBlocked = true;
+          return;
+        }
+        var source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(ctx.destination);
+        var startAt = Math.max(ctx.currentTime + 0.025, run.lastEnd);
+        run.lastEnd = startAt + buffer.duration;
+        run.sources.push(source);
+        source.onended = function () {
+          var idx = run.sources.indexOf(source);
+          if (idx >= 0) run.sources.splice(idx, 1);
+          maybeFinish(run);
+        };
+        source.start(startAt);
+        setStatus('재생 중…', 'busy', 100);
+        updateButtons();
+      });
+  }
+
+  function prepareResultPreview(run) {
+    if (run.previewPrepared) return true;
+    var merged = mergeWav(run.chunks);
+    if (!merged) return false;
+    run.previewPrepared = true;
+    stopWaveformLoop();
+    el.audio.pause();
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
+    audioUrl = URL.createObjectURL(new Blob([merged], { type: 'audio/wav' }));
+    el.audio.src = audioUrl;
+    el.download.href = audioUrl;
+    el.resultInfo.textContent = run.chunks.length + '개 문장 · ' + Math.round(merged.length / 1024) + ' KB';
+
+    var wave = extractWaveform(merged, 64);
+    waveformPeaks = wave.peaks;
+    waveformDuration = wave.duration;
+    el.result.hidden = false;
+    el.resultPlay.disabled = false;
+    updateResultPlayButton();
+    updateTimeDisplay();
+    drawWaveform(0);
+    return true;
+  }
+
+  function routeEngineMessage(data, run) {
+    if (!run || run !== current || run.aborted) return;
+    if (data.error) {
+      failRun(run, new Error(data.error));
+      return;
+    }
+    if (data.bytes) {
+      var bytes = data.bytes;
+      if (!(bytes instanceof Uint8Array) && !(bytes instanceof ArrayBuffer)) {
+        failRun(run, new Error('예상하지 못한 오디오 데이터 형식입니다'));
+        return;
+      }
+      var u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+      run.chunks.push(u8);
+      run.pendingChunks += 1;
+      run.chain = run.chain
+        .then(function () { return playChunk(run, u8); })
+        .then(function () {
+          run.pendingChunks = Math.max(0, run.pendingChunks - 1);
+          maybeFinish(run);
+        })
+        .catch(function (e) {
+          run.pendingChunks = Math.max(0, run.pendingChunks - 1);
+          failRun(run, e);
+        });
+    }
+    if (data.done) {
+      run.done = true;
+      run.backend = data.backend;
+      try { prepareResultPreview(run); } catch (e) { /* finishRun에서 다시 처리 */ }
+      run.chain = run.chain.then(function () {
+        if (run !== current || run.aborted || run.finished) return;
+        if (audioCtx && audioCtx.state !== 'running' && run.sources.length) {
+          for (var i = 0; i < run.sources.length; i++) {
+            try { run.sources[i].stop(0); } catch (e) { /* 이미 끝난 소스 */ }
+          }
+          run.sources.length = 0;
+          run.audioBlocked = true;
+          finishRun(run);
+          return;
+        }
+        maybeFinish(run);
+      });
+      if (run.finishTimer) clearTimeout(run.finishTimer);
+      run.finishTimer = setTimeout(function () {
+        if (run !== current || !run.done || run.finished) return;
+        for (var j = 0; j < run.sources.length; j++) {
+          try { run.sources[j].stop(0); } catch (e) { /* 이미 끝난 소스 */ }
+        }
+        run.sources.length = 0;
+        finishRun(run);
+      }, 60000);
+    }
+  }
+
+  function maybeFinish(run) {
+    if (run !== current || run.aborted || !run.done || run.finished) return;
+    if (run.pendingChunks > 0 || run.sources.length > 0) return;
+    if (run.finishTimer) { clearTimeout(run.finishTimer); run.finishTimer = null; }
+    finishRun(run);
+  }
+
+  function finishRun(run) {
+    if (run !== current || run.finished) return;
+    run.finished = true;
+    if (run.finishTimer) { clearTimeout(run.finishTimer); run.finishTimer = null; }
+    try {
+      prepareResultPreview(run);
+      el.backend.textContent = run.backend === 'gpu' ? 'WebGPU' : 'CPU';
+      el.backend.hidden = false;
+      if (run.audioBlocked && el.audio.src) {
+        var fallbackPlay = el.audio.play();
+        if (fallbackPlay && typeof fallbackPlay.then === 'function') {
+          fallbackPlay.then(function () {
+            setStatus('재생을 시작했습니다. 파형에서 위치를 이동할 수 있습니다.', 'ok', 100);
+          }).catch(function () {
+            setStatus('합성은 끝났지만 브라우저가 자동 재생을 막았습니다. 아래 재생 버튼을 눌러주세요.', 'warn', 100);
+          });
+        } else {
+          setStatus('합성은 끝났지만 브라우저가 자동 재생을 막았습니다. 아래 재생 버튼을 눌러주세요.', 'warn', 100);
+        }
+      } else {
+        setStatus('재생을 마쳤어요. 파형에서 다시 듣거나 WAV로 저장할 수 있습니다.', 'ok', 100);
+      }
+    } catch (e) {
+      setStatus('음성은 재생했지만 파일을 저장하지 못했습니다.', 'warn', 100);
+    }
+    current = null;
+    updateButtons();
+  }
+
+  function failRun(run, err) {
+    if (run !== current || run.finished) return;
+    run.finished = true;
+    if (run.finishTimer) clearTimeout(run.finishTimer);
+    var detail = (err && err.message) || String(err);
+    var message = friendlyError(err);
+    showError(message, lastErrorClassified ? '' : detail);
+    current = null;
+    updateButtons();
+  }
+
+  function stopRun(reason) {
+    if (!current) return;
+    var run = current;
+    run.aborted = true;
+    run.finished = true;
+    if (run.finishTimer) clearTimeout(run.finishTimer);
+    if (run.controller) run.controller.abort();
+    for (var i = 0; i < run.sources.length; i++) {
+      try { run.sources[i].stop(0); } catch (e) { /* 이미 끝난 소스 */ }
+    }
+    run.sources.length = 0;
+    if (run.engine && run.engine.type === 'worker' && !run.done) {
+      run.engine.terminate();
+      enginePromise = null;
+    }
+    current = null;
+    clearError();
+    setStatus(reason || '재생을 멈췄어요.', 'idle', 0);
+    updateButtons();
+  }
+
+  function onPlay() {
+    if (current) return;
+    clearError();
+    if (!el.audio.paused) {
+      el.audio.pause();
+      stopWaveformLoop();
+      updateResultPlayButton();
+    }
+    var text = el.text.value.trim();
+    if (!text) {
+      setStatus('텍스트를 입력해 주세요.', 'warn');
+      el.text.focus();
+      return;
+    }
+    var run = {
+      id: ++runSeq,
+      controller: new AbortController(),
+      chunks: [],
+      sources: [],
+      pendingChunks: 0,
+      chain: Promise.resolve(),
+      audioReady: null,
+      audioBlocked: false,
+      previewPrepared: false,
+      lastEnd: 0,
+      done: false,
+      finished: false,
+      aborted: false,
+      backend: null,
+      engine: null
+    };
+    current = run;
+    updateButtons();
+    el.backend.hidden = true;
+    setStatus('오디오 준비 중…', 'busy', 2);
+
+    try {
+      run.audioReady = unlockAudio();
+    } catch (e) {
+      failRun(run, e);
+      return;
+    }
+
+    ensureEngine(run).then(function (engine) {
+      if (run !== current) return;
+      run.engine = engine;
+      setStatus('음성을 만드는 중…', 'busy', 94);
+      engine.postMessage({ text: text });
+    }).catch(function (e) {
+      failRun(run, e);
+    });
+  }
+
+  // ── 이벤트 ──────────────────────────────────────────────────────────────
+  el.play.addEventListener('click', onPlay);
+  el.stop.addEventListener('click', function () { stopRun('재생을 멈췄어요.'); });
+  el.text.addEventListener('input', updateCount);
+  el.text.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (!el.play.disabled) onPlay();
+    }
+  });
+  if (el.examples) {
+    el.examples.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('.example-btn') : null;
+      if (!btn) return;
+      el.text.value = btn.getAttribute('data-text') || '';
+      updateCount();
+      el.text.focus();
+    });
+  }
+  el.resultPlay.addEventListener('click', function () {
+    if (!el.audio.src) return;
+    if (current) stopRun('재생을 멈췄어요.');
+    if (el.audio.paused || el.audio.ended) {
+      if (el.audio.ended) el.audio.currentTime = 0;
+      el.audio.play().catch(function () {
+        setStatus('브라우저가 오디오 재생을 막았습니다. 다시 눌러주세요.', 'warn');
+      });
+    } else {
+      el.audio.pause();
+    }
+  });
+  el.audio.addEventListener('play', function () {
+    updateResultPlayButton();
+    startWaveformLoop();
+  });
+  el.audio.addEventListener('pause', function () {
+    stopWaveformLoop();
+    updateResultPlayButton();
+    drawWaveform(currentWaveRatio());
+  });
+  el.audio.addEventListener('ended', function () {
+    stopWaveformLoop();
+    updateResultPlayButton();
+    drawWaveform(0);
+    updateTimeDisplay();
+  });
+  el.audio.addEventListener('loadedmetadata', updateTimeDisplay);
+  el.audio.addEventListener('timeupdate', function () {
+    if (!waveformRaf) {
+      drawWaveform(currentWaveRatio());
+      updateTimeDisplay();
+    }
+  });
+  el.waveform.addEventListener('pointerdown', function (e) {
+    if (!el.audio.src) return;
+    if (current) stopRun('재생을 멈췄어요.');
+    isDraggingWave = true;
+    if (el.waveform.setPointerCapture) el.waveform.setPointerCapture(e.pointerId);
+    seekWaveformAt(e.clientX);
+  });
+  el.waveform.addEventListener('pointermove', function (e) {
+    if (!isDraggingWave) return;
+    seekWaveformAt(e.clientX);
+  });
+  el.waveform.addEventListener('pointerup', function () { isDraggingWave = false; });
+  el.waveform.addEventListener('pointercancel', function () { isDraggingWave = false; });
+  window.addEventListener('resize', function () {
+    if (waveformPeaks) drawWaveform(currentWaveRatio());
+  });
+  el.file.addEventListener('change', function () {
+    selectedFile = el.file.files && el.file.files[0] ? el.file.files[0] : null;
+    if (selectedFile) {
+      enginePromise = null;
+      setStatus('모델 파일이 선택되었습니다. 재생 버튼을 누르세요.', 'idle', 0);
+    }
+  });
+  window.addEventListener('pagehide', function () {
+    stopWaveformLoop();
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
+    if (current) stopRun('');
+  });
+
+  updateCount();
+  updateButtons();
+})();
+</script>
+</body>
+</html>
