@@ -289,6 +289,7 @@
 
   // ── 설정 ────────────────────────────────────────────────────────────────
   var LOCAL_WASM = './tinytts.wasm.br';
+  var LOCAL_WASM_FALLBACK = './tinytts.wasm';
   var REQUIRED_SECTIONS = ['runtime', 'weights', 'english-rules', 'english-phones', 'english-words'];
   var INIT_TIMEOUT_MS = 90000;
 
@@ -437,35 +438,73 @@
     return u8.length >= 4 && u8[0] === 0x00 && u8[1] === 0x61 && u8[2] === 0x73 && u8[3] === 0x6d;
   }
 
+  function supportsNativeBrotliStream() {
+    if (typeof DecompressionStream !== 'function') return false;
+    try {
+      new DecompressionStream('br');
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function canDecompressBrotli() {
+    return (window.BrotliDec && typeof window.BrotliDec.decompress === 'function') || supportsNativeBrotliStream();
+  }
+
   function decodeWasmPayload(buffer) {
     var u8 = new Uint8Array(buffer);
-    if (isWasmBinary(u8)) return buffer;
+    if (isWasmBinary(u8)) return Promise.resolve(buffer);
+    if (supportsNativeBrotliStream()) {
+      setStatus('모델 압축 해제 중…', 'busy', 74);
+      return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('br')))
+        .arrayBuffer()
+        .then(function (outBuf) {
+          if (!isWasmBinary(new Uint8Array(outBuf))) {
+            throw new Error('압축 해제된 파일이 올바른 WASM이 아닙니다 (magic word 오류)');
+          }
+          return outBuf;
+        });
+    }
     if (!window.BrotliDec || typeof window.BrotliDec.decompress !== 'function') {
-      throw new Error('Brotli 디코더를 불러오지 못했습니다 (brotli-dec.min.js)');
+      return Promise.reject(new Error('Brotli 디코더를 불러오지 못했습니다 (brotli-dec.min.js)'));
     }
     setStatus('모델 압축 해제 중…', 'busy', 74);
     var out = window.BrotliDec.decompress(u8);
     if (!isWasmBinary(out)) {
-      throw new Error('압축 해제된 파일이 올바른 WASM이 아닙니다 (magic word 오류)');
+      return Promise.reject(new Error('압축 해제된 파일이 올바른 WASM이 아닙니다 (magic word 오류)'));
     }
-    return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength);
+    return Promise.resolve(out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength));
+  }
+
+  function fetchModelWithProgress(url, signal) {
+    return fetchWithProgress(url, signal, function (pct, received) {
+      if (pct >= 0) {
+        setStatus('모델 읽는 중… ' + Math.round(pct) + '%', 'busy', pct * 0.7);
+      } else {
+        setStatus('모델 읽는 중… ' + Math.round(received / 1024) + ' KB', 'busy', 35);
+      }
+    });
   }
 
   function loadWasmBytes(run) {
-    var promise;
     if (selectedFile) {
       setStatus('선택한 모델 읽는 중…', 'busy', 10);
-      promise = selectedFile.arrayBuffer();
-    } else {
-      promise = fetchWithProgress(LOCAL_WASM, run.controller.signal, function (pct, received) {
-        if (pct >= 0) {
-          setStatus('모델 읽는 중… ' + Math.round(pct) + '%', 'busy', pct * 0.7);
-        } else {
-          setStatus('모델 읽는 중… ' + Math.round(received / 1024) + ' KB', 'busy', 35);
-        }
-      });
+      return selectedFile.arrayBuffer().then(decodeWasmPayload);
     }
-    return promise.then(decodeWasmPayload);
+    var signal = run.controller.signal;
+    if (!canDecompressBrotli()) {
+      logEngine('Brotli 미지원 → tinytts.wasm 사용');
+      return fetchModelWithProgress(LOCAL_WASM_FALLBACK, signal).then(decodeWasmPayload);
+    }
+    return fetchModelWithProgress(LOCAL_WASM, signal)
+      .then(decodeWasmPayload)
+      .catch(function (err) {
+        if (signal.aborted || (err && err.name === 'AbortError')) throw err;
+        logEngine('tinytts.wasm.br 로드/해제 실패 → tinytts.wasm으로 대체');
+        setStatus('비압축 모델(tinytts.wasm) 읽는 중…', 'busy', 15);
+        return fetchModelWithProgress(LOCAL_WASM_FALLBACK, signal).then(decodeWasmPayload);
+      });
   }
 
   function validateModule(module) {
